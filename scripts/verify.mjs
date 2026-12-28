@@ -189,6 +189,41 @@ await fresh.goto(base, { waitUntil: 'networkidle0' })
 check('with no choice, follows the OS (light)', (await fresh.evaluate(() => document.documentElement.dataset.theme)) === 'light')
 await fresh.close()
 
+/* -- deck picker (dev server only) ------------------------------------------ */
+
+console.log('\ndeck picker')
+const pickerUrl = new URL(base)
+if (!pickerUrl.searchParams.has('deck')) {
+  skip('deck picker', 'a built file has no picker')
+} else {
+  pickerUrl.searchParams.delete('deck')
+  const pick = await browser.newPage()
+  const openPicker = async (value) => {
+    pickerUrl.searchParams.set('theme', value)
+    await pick.goto(pickerUrl.href, { waitUntil: 'networkidle0' })
+    return pick.$$eval('.picker__item', (links) =>
+      links.map((a) => ({
+        attrs: a.getAttributeNames().sort().join(),
+        kids: [...a.children].map((c) => c.className).join(),
+        theme: new URL(a.href).searchParams.get('theme'),
+        deck: new URL(a.href).searchParams.get('deck'),
+      }))
+    )
+  }
+  for (const value of ['light', 'dark']) {
+    const links = await openPicker(value)
+    check(`?theme=${value} carries over to every deck link`, links.length > 0 && links.every((l) => l.deck && l.theme === value))
+  }
+  const hostile = await openPicker('light" data-injected="1"><img class="injected" src="data:,">')
+  check(
+    'a hostile ?theme= adds no attributes, elements or theme to the links',
+    hostile.length > 0 &&
+      hostile.every((l) => l.attrs === 'class,href' && l.kids === 'picker__num,picker__title,picker__slug' && !l.theme) &&
+      !(await pick.$('.injected, [data-injected]'))
+  )
+  await pick.close()
+}
+
 /* -- responsive ------------------------------------------------------------- */
 
 console.log('\nresponsive')
