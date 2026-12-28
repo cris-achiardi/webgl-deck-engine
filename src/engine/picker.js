@@ -1,5 +1,5 @@
 import { esc, pad } from './text.js'
-import { applyTheme, currentTheme, resolveTheme } from './theme.js'
+import { THEMES, applyTheme, currentTheme, resolveTheme } from './theme.js'
 
 /**
  * Dev-only landing page: one row per folder in decks/. Never part of a build —
@@ -13,7 +13,11 @@ export async function showPicker({ decks, loadMeta, missing }) {
 
   const metas = await Promise.all(decks.map((d) => loadMeta(d).catch(() => null)))
   const theme = new URLSearchParams(location.search).get('theme')
-  const href = (d) => `?deck=${encodeURIComponent(d)}${theme ? `&theme=${theme}` : ''}`
+  const href = (d) => {
+    const q = new URLSearchParams({ deck: d })
+    if (THEMES.includes(theme)) q.set('theme', theme)
+    return `?${q}`
+  }
 
   const content = document.getElementById('content')
   content.innerHTML = `
@@ -28,7 +32,7 @@ export async function showPicker({ decks, loadMeta, missing }) {
       <ol class="picker__list">
         ${decks
           .map(
-            (d, i) => `<li><a class="picker__item" href="${href(d)}">
+            (d, i) => `<li><a class="picker__item">
               <span class="picker__num">${pad(i + 1)}</span>
               <span class="picker__title">${esc(metas[i]?.title || d)}</span>
               <span class="picker__slug">${esc(d)}</span>
@@ -38,6 +42,7 @@ export async function showPicker({ decks, loadMeta, missing }) {
       </ol>
       <p class="t-small">New deck: <code>npm run new &lt;name&gt;</code> · Export: <code>npm run build -- &lt;name&gt;</code></p>
     </section>`
+  content.querySelectorAll('.picker__item').forEach((a, i) => a.setAttribute('href', href(decks[i])))
 
   document.getElementById('theme').addEventListener('click', (e) => {
     const b = e.target.closest('.theme__opt')
