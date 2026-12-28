@@ -279,6 +279,43 @@ if (statSlide < 0) {
   await p3.close()
 }
 
+/* -- escaping (dev server only) --------------------------------------------- */
+
+console.log('\nescaping')
+if (!new URL(base).searchParams.has('deck')) {
+  skip('block escaping', 'a built file does not expose the block renderer')
+} else {
+  const leaks = await page.evaluate(async () => {
+    const { renderBlock } = await import('/src/engine/blocks.js')
+    const evil = `"' data-injected="1"><i class="injected"></i>`
+    const attr = (block, selector, name) => {
+      const root = renderBlock(block, { details: {} })
+      const value = root.querySelector(selector)?.getAttribute(name)
+      return { clean: !root.querySelector('.injected, [data-injected]'), value }
+    }
+    const image = { type: 'image', src: 'data:,', alt: '' }
+    const mono = { type: 'mono', text: 'x' }
+    const cases = {
+      'image alt': [{ ...image, alt: evil }, 'img', 'alt', evil],
+      'image src': [{ ...image, src: `data:,${evil}` }, 'img', 'src', `data:,${evil}`],
+      'image width': [{ ...image, width: evil }, 'figure', 'style', `--w:${evil}`],
+      'spacer size': [{ type: 'spacer', size: evil }, '.spacer', 'style', `--h:${evil}`],
+      ref: [{ ...mono, ref: evil }, '.ref', 'data-ref', evil],
+      'stats n': [{ type: 'stats', items: [{ n: evil, key: 'k' }] }, '.stat__num', 'data-n', 'NaN'],
+      'stats decimals': [{ type: 'stats', items: [{ n: 1, decimals: evil, key: 'k' }] }, '.stat__num', 'data-decimals', '0'],
+    }
+    return Object.entries(cases).map(([name, [block, selector, key, want]]) => {
+      try {
+        const got = attr(block, selector, key)
+        return { name, ok: got.clean && got.value === want, detail: got.clean ? '' : 'markup injected' }
+      } catch (e) {
+        return { name, ok: false, detail: e.message }
+      }
+    })
+  })
+  for (const { name, ok, detail } of leaks) check(`${name}: quotes and markup stay in the attribute`, ok, detail)
+}
+
 /* -- console ---------------------------------------------------------------- */
 
 console.log('\nconsole')
