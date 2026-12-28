@@ -73,11 +73,12 @@ const RENDER = {
   stats: (b) =>
     `<dl class="stats"${b.stagger ? ' data-stagger' : ''}>${b.items
       .map((s) => {
-        const decimals = s.decimals || 0
+        const n = Number(s.n)
+        const decimals = Number(s.decimals) || 0
         const num =
           s.n != null
-            ? `<span class="stat__num" data-n="${s.n}" data-decimals="${decimals}">${esc(
-                fmtNum(s.n, decimals)
+            ? `<span class="stat__num" data-n="${n}" data-decimals="${decimals}">${esc(
+                fmtNum(n, decimals)
               )}</span>`
             : `<span>${inline(s.val ?? '')}</span>`
         return `<div class="stat">

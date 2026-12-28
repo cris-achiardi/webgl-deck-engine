@@ -1,7 +1,13 @@
 /* Text helpers shared by the block renderers. */
 
+/** Safe in element content and inside quoted attributes. */
 export const esc = (s) =>
-  String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
 
 /**
  * Inline markup for authored copy.
